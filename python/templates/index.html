@@ -1,0 +1,192 @@
+<!-- templates/index.html -->
+<!doctype html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <title>🌿 Surveillance de l'humidité du sol</title>
+
+    <!-- Favicon -->
+    <link rel="icon" href="{{ url_for('static', filename='favicon.ico') }}" type="image/x-icon">
+
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: url('https://images.unsplash.com/photo-1601520417123-4b9f3e2cd4ee?auto=format&fit=crop&w=1950&q=80') no-repeat center center fixed;
+            background-size: cover;
+            backdrop-filter: brightness(0.7);
+            color: #fff;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            flex-direction: column;
+        }
+
+        .container {
+            background-color: rgba(0, 0, 0, 0.7);
+            border-radius: 15px;
+            padding: 30px;
+            width: 90%;
+            max-width: 900px;
+            box-shadow: 0 0 20px rgba(0, 255, 0, 0.3);
+            text-align: center;
+        }
+
+        h1 {
+            font-size: 2em;
+            color: #6eff6e;
+            margin-bottom: 10px;
+        }
+
+        canvas {
+            max-width: 100%;
+            height: auto;
+        }
+
+        .info, .pump-status {
+            margin-top: 20px;
+            font-size: 1.2em;
+        }
+
+        #indicator, .pump-indicator {
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            display: inline-block;
+            vertical-align: middle;
+            margin-left: 10px;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>🌿 Surveillance de l'humidité du sol</h1>
+
+    <div class="info">
+        <strong>Dernière valeur :</strong>
+        <span id="current-value">N/A</span>
+        <div id="indicator"></div>
+    </div>
+
+    <div class="pump-status">
+        <strong>État de la pompe :</strong>
+        <span id="pump-state">Inconnu</span>
+        <div class="pump-indicator" id="pump-indicator"></div>
+    </div>
+
+    <canvas id="moistureChart" width="800" height="400"></canvas>
+</div>
+
+<script>
+    const ctx = document.getElementById('moistureChart').getContext('2d');
+
+    let chart = new Chart(ctx, {
+        type: 'line',
+        data: {
+            labels: [],
+            datasets: [{
+                label: 'Humidité du sol (%)',
+                data: [],
+                borderColor: '#6eff6e',
+                backgroundColor: 'rgba(110, 255, 110, 0.2)',
+                tension: 0.3,
+                fill: true,
+                pointRadius: 4,
+                pointBackgroundColor: '#ffffff'
+            }]
+        },
+        options: {
+            responsive: true,
+            animation: false,
+            plugins: {
+                legend: {
+                    labels: {
+                        color: '#fff'
+                    }
+                }
+            },
+            scales: {
+                y: {
+                    beginAtZero: false,
+                    title: {
+                        display: true,
+                        text: 'Pourcentage (%)',
+                        color: '#fff'
+                    },
+                    ticks: {
+                        color: '#fff'
+                    }
+                },
+                x: {
+                    title: {
+                        display: true,
+                        text: 'Horodatage',
+                        color: '#fff'
+                    },
+                    ticks: {
+                        color: '#fff'
+                    }
+                }
+            }
+        }
+    });
+
+    function fetchDataAndUpdateChart() {
+        fetch('/data')
+            .then(response => response.json())
+            .then(data => {
+                // Mise à jour du graphique
+                chart.data.labels = data.timestamps;
+                chart.data.datasets[0].data = data.soil_values;
+                chart.update();
+
+                // Mise à jour de la valeur actuelle
+                const currentValueEl = document.getElementById("current-value");
+                const indicatorEl = document.getElementById("indicator");
+                const pumpStateEl = document.getElementById("pump-state");
+                const pumpIndicatorEl = document.getElementById("pump-indicator");
+
+                if (data.soil_values.length > 0) {
+                    const lastValue = data.soil_values[data.soil_values.length - 1];
+                    currentValueEl.textContent = `${lastValue.toFixed(1)}%`;
+
+                    // Couleur humidité
+                    indicatorEl.style.backgroundColor = lastValue < 30 ? '#ff4c4c' : '#6eff6e';
+
+                    // Pompe : activée si < 30%
+                    if (data.pump_on !== null && data.pump_on !== undefined) {
+                        if (data.pump_on) {
+                            pumpStateEl.textContent = "Activée";
+                            pumpIndicatorEl.style.backgroundColor = "#6eff6e"; // Vert
+                        } else {
+                            pumpStateEl.textContent = "Désactivée";
+                            pumpIndicatorEl.style.backgroundColor = "#ff4c4c"; // Rouge
+                        }
+                    } else {
+                        pumpStateEl.textContent = "Inconnu";
+                        pumpIndicatorEl.style.backgroundColor = "#ccc"; // Gris
+                    }
+                } else {
+                    currentValueEl.textContent = "N/A";
+                    indicatorEl.style.backgroundColor = "#ccc";
+                    pumpStateEl.textContent = "N/A";
+                    pumpIndicatorEl.style.backgroundColor = "#ccc";
+                }
+            })
+            .catch(error => {
+                console.error('Erreur:', error);
+            });
+    }
+
+    fetchDataAndUpdateChart();
+    setInterval(fetchDataAndUpdateChart, 2000); // Rafraîchir toutes les 2 sec
+</script>
+
+</body>
+</html>

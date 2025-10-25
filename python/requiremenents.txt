@@ -1,0 +1,17 @@
+# Interface graphique
+tkinter
+
+# MQTT
+paho-mqtt
+
+# Base de données
+sqlite3
+
+# Graphiques
+matplotlib
+
+# Gestion du temps et threading
+schedule
+
+# Optionnel : si tu utilises des capteurs ou modules additionnels
+Adafruit-IO   # pour IoT si nécessaire
